@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angstrom Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: an instrument console. 3D rig and live sensors side by side, then the sweep
+   result that matters, then the CAD parts and the method. Single dark theme by choice:
+   it reads like lab software and keeps the heat colours vivid. */
+:root {
+  --bg: #121519;
+  --panel: #1a1e24;
+  --line: #2a3038;
+  --ink: #e9e6df;
+  --muted: #8d949c;
+  --heat: #f0892a;      /* sensor 1, heater, accent */
+  --cool: #46b8c8;      /* sensor 2 */
+  --good: #5cc48b;
+  --bad: #e8604f;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+a { color: var(--heat); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--heat); outline-offset: 2px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px clamp(16px, 3vw, 32px) 48px; display: grid; gap: 22px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.brand h1 { font-family: var(--display); font-weight: 600; font-size: 30px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0; }
+.brand p { margin: 2px 0 0; color: var(--muted); max-width: 70ch; text-wrap: balance; }
+.links { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { font: 500 13px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: var(--heat); }
+.btn.primary { background: var(--heat); color: #1b1206; border-color: var(--heat); }
+h2 { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+.sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; max-width: 72ch; }
+.console { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 16px; }
+@media (max-width: 900px) { .console { grid-template-columns: 1fr; } }
+@media (min-width: 901px) { .console .viewport { aspect-ratio: auto; height: 100%; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.viewport { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 90% at 50% 20%, #20262e 0%, #121519 70%); min-height: 380px; aspect-ratio: 16 / 10; }
+.viewport canvas { display: block; width: 100%; height: 100%; }
+.hud { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+.chip { font: 500 12px var(--mono); background: rgba(18, 21, 25, 0.82); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--ink); }
+.chip.on { border-color: var(--heat); color: var(--heat); }
+.legend { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 4px; font: 11px var(--mono); color: var(--muted); background: rgba(18, 21, 25, 0.82); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; pointer-events: none; }
+.legend .bar { width: 160px; height: 8px; border-radius: 4px; }
+.legend .ends { display: flex; justify-content: space-between; }
+.label3d { font: 500 11px var(--mono); color: var(--ink); background: rgba(18, 21, 25, 0.78); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; white-space: nowrap; pointer-events: none; }
+.hint { position: absolute; left: 12px; bottom: 12px; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
+.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.readout { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.readout .k { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.readout .v { font: 500 24px var(--mono); font-variant-numeric: tabular-nums; }
+canvas.chart { width: 100%; display: block; }
+.scenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.scenarios button { text-align: left; }
+.scenarios button[aria-pressed="true"] { border-color: var(--heat); background: #2a2016; }
+.controls { display: grid; gap: 10px; }
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.ctl label { font-size: 13px; color: var(--muted); }
+.ctl output { font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+.ctl input[type=range], .ctl select { grid-column: 1 / -1; width: 100%; accent-color: var(--heat); }
+select { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: 13px var(--body); }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 16px; }
+@media (max-width: 1050px) { .results { grid-template-columns: 1fr 1fr; } .results .chartbox { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .results { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start; border-top: 3px solid var(--line); }
+.card.textbook { border-top-color: var(--muted); }
+.card.lab { border-top-color: var(--heat); }
+.card .title { font-family: var(--display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 15px; }
+.chartlegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12px var(--mono); color: var(--muted); }
+.chartlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; }
+.sw.dot { width: 8px; height: 8px; border-radius: 50%; }
+.sw.line { width: 16px; height: 3px; border-radius: 2px; }
+.sw.dash { width: 16px; border-top: 2px dashed var(--ink); }
+.big { font: 500 26px var(--mono); font-variant-numeric: tabular-nums; }
+.big small { font-size: 13px; color: var(--muted); }
+.err { font: 500 14px var(--mono); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--body); border-radius: 999px; padding: 3px 10px; width: fit-content; }
+.pill.good { background: rgba(92, 196, 139, 0.14); color: var(--good); }
+.pill.bad { background: rgba(232, 96, 79, 0.14); color: var(--bad); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.explain { font-size: 13px; color: var(--muted); margin: 0; }
+.row { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td.mono { font-family: var(--mono); }
+.tablewrap { overflow-x: auto; }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+ol.steps b { color: var(--ink); }
+.eq { font: 14px var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.status { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Angstrom Lab</h1>
+      <p>Measures how fast heat spreads through a metal rod: periodic heating, two temperature sensors, a digital lock-in and a model fit that reports error bars it has earned.</p>
+    </div>
+    <nav class="links" aria-label="Project links">
+      <a class="btn primary" href="https://github.com/SandeepMadhavarapu/angstrom-lab">Code on GitHub</a>
+      <a class="btn" href="#rig">CAD parts</a>
+      <a class="btn" href="#method">How it works</a>
+    </nav>
+  </header>
+
+  <section class="console" aria-label="Live rig">
+    <div class="viewport" id="viewport">
+      <div class="hud">
+        <span class="chip" id="heaterChip">Heater OFF</span>
+        <span class="chip" id="clockChip">t = 0 s</span>
+        <span class="chip" id="periodChip">period 120 s</span>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <div>Rod temperature rise</div>
+        <div class="bar" id="legendBar"></div>
+        <div class="ends"><span id="legendLo">0 K</span><span id="legendHi">8 K</span></div>
+      </div>
+      <div class="hint">Drag to orbit · scroll to zoom · 1 heater cycle plays in 4 s</div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <div>
+          <h2>Live sensors</h2>
+          <p class="sub">What the ESP32 would stream: sensor 2 sees a smaller, later copy of the wave.</p>
+        </div>
+      </div>
+      <div class="readouts">
+        <div class="readout"><div class="k"><span class="dot" style="background:var(--heat)"></span>Sensor 1 · 20 mm</div><div class="v" id="t1">0.00 K</div></div>
+        <div class="readout"><div class="k"><span class="dot" style="background:var(--cool)"></span>Sensor 2 · 60 mm</div><div class="v" id="t2">0.00 K</div></div>
+      </div>
+      <canvas class="chart" id="liveChart" height="170" aria-label="Live temperature traces for both sensors"></canvas>
+
+      <div>
+        <h2 style="font-size:15px">Try to break the measurement</h2>
+        <p class="sub">Each scenario changes the rig; the sweep below re-runs instantly.</p>
+      </div>
+      <div class="scenarios" role="group" aria-label="Scenarios">
+        <button class="btn" data-scenario="ideal" aria-pressed="true">Ideal 24 cm rod</button>
+        <button class="btn" data-scenario="short" aria-pressed="false">Short 9 cm rod</button>
+        <button class="btn" data-scenario="gain" aria-pressed="false">Sensor 2 reads 5% high</button>
+        <button class="btn" data-scenario="noisy" aria-pressed="false">Noisy sensors</button>
+      </div>
+      <div class="controls">
+        <div class="ctl"><label for="material">Rod material</label><output id="alphaOut"></output>
+          <select id="material">
+            <option value="1.11e-4">Copper C110</option>
+            <option value="6.9e-5" selected>Aluminium 6061</option>
+            <option value="3.4e-5">Brass C360</option>
+            <option value="1.36e-5">Steel 1018</option>
+          </select></div>
+        <div class="ctl"><label for="rodLen">Rod length beyond heater</label><output id="rodLenOut"></output>
+          <input type="range" id="rodLen" min="90" max="400" step="2" value="238"></div>
+        <div class="ctl"><label for="gain">Sensor 2 calibration error</label><output id="gainOut"></output>
+          <input type="range" id="gain" min="-10" max="10" step="0.5" value="0"></div>
+        <div class="ctl"><label for="noise">Sensor noise</label><output id="noiseOut"></output>
+          <input type="range" id="noise" min="0.01" max="0.2" step="0.01" value="0.02"></div>
+        <div class="ctl"><label for="period">Heater period (animation)</label><output id="periodOut"></output>
+          <input type="range" id="period" min="60" max="360" step="30" value="120"></div>
+        <label class="toggle"><input type="checkbox" id="insulated" checked> Foam insulation on rod (less side heat loss)</label>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="sweepTitle" style="display:grid; gap:12px">
+    <div class="row">
+      <div>
+        <h2 id="sweepTitle">Six-frequency sweep · 60 to 360 s periods</h2>
+        <p class="sub">The same data, two analyses. The textbook formula uses one frequency at a time. Angstrom Lab fits every frequency together and checks whether its model actually describes the data.</p>
+      </div>
+      <button class="btn" id="rerun">Re-run with new noise</button>
+    </div>
+    <div class="results">
+      <div class="card textbook">
+        <div class="title">Textbook Ångström formula</div>
+        <div class="big" id="tbAlpha">–</div>
+        <div class="err" id="tbErr">–</div>
+        <dl class="kv">
+          <dt>Spread across frequencies</dt><dd id="tbSpread">–</dd>
+          <dt>Knows when it is wrong</dt><dd>No</dd>
+        </dl>
+        <p class="explain">Median of the six single-frequency answers. It assumes an endless rod and perfectly matched sensors.</p>
+      </div>
+      <div class="card lab">
+        <div class="title">Angstrom Lab fit</div>
+        <div class="big" id="labAlpha">–</div>
+        <div class="err" id="labErr">–</div>
+        <dl class="kv">
+          <dt>Model</dt><dd id="labModel">–</dd>
+          <dt>Reduced χ²</dt><dd id="labChi">–</dd>
+          <dt>Sensor gain found</dt><dd id="labGain">–</dd>
+        </dl>
+        <span class="pill good" id="labPill">Model consistent with data</span>
+        <p class="explain" id="naiveLine">–</p>
+      </div>
+      <div class="card chartbox">
+        <div class="title">Diffusivity at each frequency</div>
+        <canvas class="chart" id="sweepChart" height="230" aria-label="Diffusivity estimates per frequency compared with the fit and the true value"></canvas>
+        <div class="chartlegend" aria-hidden="true">
+          <span><i class="sw dot" style="background:var(--muted)"></i>Textbook, per frequency (95% CI)</span>
+          <span><i class="sw line" style="background:var(--heat)"></i>Angstrom Lab fit, 95% band</span>
+          <span><i class="sw dash"></i>True value</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="two" id="rig" aria-labelledby="rigTitle">
+    <div class="panel">
+      <h2 id="rigTitle">The rig · parametric CAD</h2>
+      <p class="sub">Designed in CadQuery (Python). Every dimension is a parameter, and the sensor positions match the 20 mm and 60 mm the software assumes.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Part</th><th>Make it</th><th>Why it is shaped that way</th></tr></thead>
+          <tbody>
+            <tr><td>Rod support ×2</td><td>PETG print</td><td>90° V with a 1.2 mm knife edge: the rod touches plastic on two short lines, so little heat leaks out.</td></tr>
+            <tr><td>Sensor clip ×2</td><td>PETG print</td><td>Snaps onto the 8 mm rod. A radial channel presses the thermistor bead onto the metal at a fixed position.</td></tr>
+            <tr><td>Heater block</td><td>Aluminium, machined</td><td>22 mm cube with a 12 mm deep rod bore and a TO-220 resistor face.</td></tr>
+            <tr><td>Heater stand</td><td>PETG print</td><td>Holds the block on two 2.4 mm ribs, so heat goes into the rod instead of the base.</td></tr>
+            <tr><td>Electronics tray</td><td>PETG print</td><td>ESP32 DevKit standoffs, cable and USB slots.</td></tr>
+            <tr><td>Base plate</td><td>Print or laser-cut</td><td>310 × 135 mm with M4 mounting holes.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="explain">STL files for printing and a STEP assembly are in <span class="mono">cad/out/</span> in the repository.</p>
+    </div>
+    <div class="panel" id="method">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><b>Heat.</b> The ESP32 switches the heater on and off as a square wave.</li>
+        <li><b>Lock in.</b> A regression over whole cycles pulls out each sensor's amplitude and phase. It also removes the warm-up drift and the square wave's harmonics.</li>
+        <li><b>Compare.</b> For each frequency, g = ln(A₁/A₂) + i·(phase lag), with an uncertainty.</li>
+        <li><b>Fit.</b> A rod model is fitted to all frequencies, weighted by those uncertainties. It gives the diffusivity α, the side loss m and, optionally, a sensor gain error.</li>
+        <li><b>Check.</b> χ² tests whether the model fits within the noise. If it does not, the software says so instead of returning a confident wrong number.</li>
+      </ol>
+      <div class="eq">k = √(m² + iω/α)   ⇒   α = ωL² / (2 · ln(A₁/A₂) · Δφ)</div>
+      <p class="explain">Side heat loss cancels out of Ångström's formula because Im(k²) = 2·Re(k)·Im(k). That is why the method works in an ordinary room.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span class="status">Status: analysis software complete and validated on simulated data (39 tests). Rig designed, not yet built.</span>
+    <span>Sandeep Madhavarapu · George Mason University</span>
+  </footer>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

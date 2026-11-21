@@ -65,13 +65,26 @@ class RodGeometry:
         return self.x2 - self.x1
 
 
+def cosh_ratio(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """cosh(a) / cosh(b) for Re(a), Re(b) >= 0 without overflow.
+
+    Uses cosh(z) = e^z (1 + e^{-2z}) / 2, so large arguments never exponentiate.
+    """
+    return np.exp(log_cosh_ratio(a, b))
+
+
+def log_cosh_ratio(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """ln(cosh(a) / cosh(b)) for Re(a), Re(b) >= 0, finite even when the ratio underflows."""
+    return (a - b) + np.log(1 + np.exp(-2 * a)) - np.log(1 + np.exp(-2 * b))
+
+
 def profile(x: float, omega: np.ndarray | float, alpha: float, m: float,
             geometry: RodGeometry) -> np.ndarray:
-    """Unnormalised complex amplitude Theta(x) for unit heater drive."""
+    """Complex amplitude Theta(x), normalised to 1 at the heater (x = 0)."""
     k = wavenumber(omega, alpha, m)
     if geometry.rod_length is None:
         return np.exp(-k * x)
-    return np.cosh(k * (geometry.rod_length - x)) / np.cosh(k * geometry.rod_length)
+    return cosh_ratio(k * (geometry.rod_length - x), k * geometry.rod_length)
 
 
 def sensor_ratio(omega: np.ndarray | float, alpha: float, m: float,

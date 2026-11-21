@@ -5,3 +5,4 @@ sessions/
 build/
 dist/
 .venv/
+cad/out/*.glb

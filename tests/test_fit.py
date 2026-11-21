@@ -67,3 +67,12 @@ def test_fit_needs_two_frequencies():
     geo = RodGeometry(0.02, 0.06)
     with pytest.raises(ValueError):
         fit_sweep(_points(geo)[:1], geo)
+
+
+def test_fit_escapes_a_bad_starting_guess():
+    """On a short copper rod the closed-form start is about 2.6x too high."""
+    geo = RodGeometry(0.02, 0.06, rod_length=0.09)
+    pts = _points(geo, alpha=1.11e-4, rng=np.random.default_rng(4))
+    fit = fit_sweep(pts, geo, fit_gain=True)
+    assert fit.model_ok
+    assert fit.alpha == pytest.approx(1.11e-4, rel=2e-3)

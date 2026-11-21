@@ -45,3 +45,10 @@ def test_geometry_rejects_impossible_layouts(args):
 def test_angstrom_rejects_unphysical_inputs():
     with pytest.raises(ValueError):
         angstrom_alpha(1.0, 0.04, -0.1, 0.5)
+
+
+def test_finite_rod_model_is_stable_for_extreme_parameters():
+    """Long rods and high frequencies must not overflow cosh."""
+    geo = RodGeometry(0.02, 0.06, rod_length=3.0)
+    r = sensor_ratio(2 * np.pi / 5, 1e-6, 50.0, geo)
+    assert np.isfinite(r)

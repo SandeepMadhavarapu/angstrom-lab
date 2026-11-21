@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.optimize import least_squares
 
-from ..physics import RodGeometry, angstrom_alpha, wavenumber
+from ..physics import RodGeometry, angstrom_alpha, log_cosh_ratio, wavenumber
 from .lockin import Phasor
 
 
@@ -91,7 +91,7 @@ def model_g(omega: np.ndarray, alpha: float, m: float, geometry: RodGeometry,
         g = k * geometry.spacing
     else:
         Lr = geometry.rod_length
-        g = -np.log(np.cosh(k * (Lr - geometry.x2)) / np.cosh(k * (Lr - geometry.x1)))
+        g = -log_cosh_ratio(k * (Lr - geometry.x2), k * (Lr - geometry.x1))
     return g - log_gain
 
 
@@ -172,8 +172,20 @@ def fit_sweep(points: list[FrequencyPoint], geometry: RodGeometry,
         out = [W @ np.array([d.real, d.imag]) for W, d in zip(whiten, diff)]
         return np.concatenate(out)
 
-    theta0 = [np.log(alpha0), np.log(max(m0, 1e-3))] + ([0.0] if fit_gain else [])
-    sol = least_squares(residuals, theta0, method="lm", x_scale="jac")
+    # Several starting points: the closed-form alpha0 can be far off (short rods,
+    # gain errors) and a single start can settle in the wrong valley.
+    sol = None
+    for fa in (1.0, 0.5, 2.0, 0.25, 4.0):
+        for m_start in (max(m0, 1e-3), 4.0, 12.0):
+            theta0 = [np.log(alpha0 * fa), np.log(m_start)] + ([0.0] if fit_gain else [])
+            try:
+                run = least_squares(residuals, theta0, method="lm", x_scale="jac")
+            except ValueError:
+                continue
+            if np.isfinite(run.cost) and (sol is None or run.cost < sol.cost):
+                sol = run
+    if sol is None:
+        raise RuntimeError("fit failed from every starting point")
 
     alpha, m, lg = unpack(sol.x)
     J = sol.jac
