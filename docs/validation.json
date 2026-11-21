@@ -1,0 +1,38 @@
+[
+  {
+    "scenario": "Ideal long rod",
+    "trials": 200,
+    "fit_bias_pct": 0.005306441720754285,
+    "fit_rmse_pct": 0.018362455412717728,
+    "fit_coverage_95_pct": 94.0,
+    "fit_model_ok_pct": 99.5,
+    "closed_form_bias_pct": 0.003119133247011574
+  },
+  {
+    "scenario": "Short rod (9 cm), finite-rod model",
+    "trials": 200,
+    "fit_bias_pct": 0.005743647968087517,
+    "fit_rmse_pct": 0.011178601676210412,
+    "fit_coverage_95_pct": 91.0,
+    "fit_model_ok_pct": 99.5,
+    "closed_form_bias_pct": 26.67333569953349
+  },
+  {
+    "scenario": "Sensor 2 reads 5% high, gain fitted",
+    "trials": 200,
+    "fit_bias_pct": -0.0017029090927159762,
+    "fit_rmse_pct": 0.05519910546911441,
+    "fit_coverage_95_pct": 97.0,
+    "fit_model_ok_pct": 99.0,
+    "closed_form_bias_pct": 7.433866841574485
+  },
+  {
+    "scenario": "Noisy sensors (0.1 K rms)",
+    "trials": 200,
+    "fit_bias_pct": -0.004477800271134147,
+    "fit_rmse_pct": 0.0872137791409983,
+    "fit_coverage_95_pct": 95.0,
+    "fit_model_ok_pct": 99.5,
+    "closed_form_bias_pct": -0.013447993468674034
+  }
+]
