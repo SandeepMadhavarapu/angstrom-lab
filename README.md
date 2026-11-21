@@ -39,6 +39,32 @@ Three things to take from it:
 2. **A wrong model is caught, not hidden.** Analysing the short rod with the infinite-rod model, or mismatched sensors without the gain term, fails the χ² check, and the software prints a warning naming the likely causes.
 3. **A 5% sensor calibration error is absorbed.** Gain error changes the amplitude ratio but not the phase lag, so with several frequencies the fit can separate it from the diffusivity.
 
+## Plan the experiment before running it
+
+`angstrom plan` predicts, for every heater period, the signal at each sensor and the error bar on α, using the same noise model as the analysis. Too fast and the wave dies before the far sensor; too slow and the two sensors see almost the same thing and each cycle costs more lab time. It recommends the periods that give the most precision per hour:
+
+```
+$ angstrom plan --material steel-1018
+Recommended periods: 165,245,365,540,805,1200
+$ angstrom plan --material copper-c110
+Recommended periods: 20,40,80,160,320,640
+```
+
+Steel needs heater periods about four times longer than copper because heat spreads through it about eight times more slowly. In 200 simulated runs per period, the predicted error bar was within 5–15% of the observed spread, and a test checks this on every commit.
+
+## Reference materials and sources
+
+The simulator's "true" values, and the numbers a real measurement should be compared with, are computed as α = k / (ρc) from published room-temperature data ([materials.py](src/angstrom_lab/materials.py), `angstrom materials`):
+
+| Material | k (W/m·K) | ρ (kg/m³) | c (J/kg·K) | α (m²/s) | Source |
+|---|---|---|---|---|---|
+| Copper C11000 | 391 | 8910 | 385 | 1.14 × 10⁻⁴ | [Copper Development Association](https://alloys.copper.org/alloy/C11000) |
+| Aluminium 6061-T6 | 167 | 2700 | 896 | 6.90 × 10⁻⁵ | [ASM Material Data Sheet](https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=ma6061t6) |
+| Brass C36000 | 115 | 8490 | 380 | 3.57 × 10⁻⁵ | [C36000 data sheet](https://www.ezlok.com/brass-properties), [MakeItFrom](https://www.makeitfrom.com/material-properties/UNS-C36000-CW603N-Free-Cutting-Brass) |
+| Steel AISI 1018 | 51.9 | 7870 | 486 | 1.36 × 10⁻⁵ | [MatWeb](https://www.matweb.com/search/datasheet_print.aspx?matguid=3a9cc570fbb24d119f08db22a53e2421) |
+
+Handbook values for alloys vary by a few percent with temper and supplier, which is one reason to measure rather than look up.
+
 ## How it works
 
 ```
@@ -83,6 +109,8 @@ angstrom simulate
 angstrom simulate --rod-length 0.09
 angstrom analyze sessions/simulated --rod-length 0.09
 angstrom validate --trials 50
+angstrom plan --material brass-c360
+angstrom simulate --material steel-1018 --periods 165,245,365,540,805,1200
 python -m pytest
 ```
 
@@ -94,10 +122,16 @@ angstrom measure --port COM5 --x1 0.02 --x2 0.06
 
 ## Status and limits
 
-* **Analysis and simulation:** complete, with 39 tests in CI.
+* **Analysis and simulation:** complete, with 43 tests in CI.
 * **ESP32 driver:** tested against a fake device that speaks the same protocol, including corrupt lines, repeated samples, rejected commands and a stalled stream. The heater is always switched off afterwards.
 * **Firmware and physical rig: written but not yet run on hardware.** The first real sweep is the next step. Expect real sensors to add effects the simulator leaves out, such as thermistor lag and contact resistance. That is what the χ² check is there to catch.
 * The simulator generates data from the same model family the fit uses. Validation therefore shows that the software is correct and its errors are calibrated. It does not show that the physical model describes a given real rod.
+
+## References
+
+1. A. J. Ångström, "Neue Methode, das Wärmeleitungsvermögen der Körper zu bestimmen," *Ann. Phys. Chem.* 114 (1861) 513–530; English translation in *Phil. Mag.* 25 (1863). The original method.
+2. P. H. Sidles and G. C. Danielson, "Thermal diffusivity of metals at high temperatures," *J. Appl. Phys.* 25 (1954) 58–66, [doi:10.1063/1.1721521](https://doi.org/10.1063/1.1721521). The modified Ångström method.
+3. [Laser Thermal](https://laserthermal.com/)'s FASTR and TOPS instruments apply the same principle at the microscale: periodic heating, lock-in detection, and a model fitted to amplitude and phase.
 
 ## Project layout
 
@@ -111,11 +145,13 @@ src/angstrom_lab/
   analysis/angstrom.py     closed form, sweep fit, uncertainty, χ² check
   session.py               acquisition, storage, analysis, warnings
   validation.py            Monte Carlo bias and coverage study
+  planner.py               choose heater periods before running the rig
+  materials.py             sourced reference properties, alpha = k / (rho c)
   plots.py, cli.py
 firmware/esp32_angstrom/   Arduino sketch: heater drive and thermistor streaming
 cad/rig.py                 parametric CadQuery model of the rig, STL and STEP export
 demo/                      live 3D demo (three.js), physics port and its parity check
-tests/                     39 tests
+tests/                     43 tests
 ```
 
 MIT License. Built by Sandeep Madhavarapu.

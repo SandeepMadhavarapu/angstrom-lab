@@ -15,7 +15,7 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
-  alpha: 6.9e-5, rodLen: 238, gainPct: 0, noise: 0.02, period: 120, insulated: true, seed: 7,
+  alpha: 6.903e-5, rodLen: 238, gainPct: 0, noise: 0.02, period: 120, insulated: true, seed: 7,
 };
 const lossM = () => (state.insulated ? 3.0 : 8.0);
 const rodModel = () => ({ alpha: state.alpha, m: lossM(), rodLength: state.rodLen / 1000, drive: DRIVE });
@@ -187,7 +187,14 @@ function placeSupports() {
 function addLabel(text, x, y, z) {
   const div = document.createElement("div");
   div.className = "label3d";
-  div.textContent = text;
+  const [name, detail] = text.split(" · ");
+  div.textContent = name;
+  if (detail) {
+    const extra = document.createElement("span");
+    extra.className = "lx";
+    extra.textContent = ` · ${detail}`;
+    div.appendChild(extra);
+  }
   const obj = new CSS2DObject(div);
   obj.position.set(x, y, z);
   scene.add(obj);
@@ -362,7 +369,7 @@ function drawSweep(textbook, lab, truth) {
     const v = i * step;
     const y = Y(v / 1e5);
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-    ctx.fillText(v.toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0), 4, y + 4);
+    ctx.fillText(v.toFixed(Math.max(0, Math.ceil(-Math.log10(step) - 1e-9))), 4, y + 4);
   }
   ctx.textAlign = "center";
   fs.forEach((f) => ctx.fillText(f.toPrecision(3), X(f), h - 18));
@@ -412,6 +419,12 @@ function syncOutputs() {
   const opts = [...$("material").options];
   const match = opts.find((o) => Math.abs(Number(o.value) / state.alpha - 1) < 1e-9);
   if (match) $("material").value = match.value;
+  const sel = match || $("material").selectedOptions[0];
+  if (sel) {
+    const d = sel.dataset;
+    $("matInfo").textContent = `α = k/(ρc) with k ${d.k} W/m·K, ρ ${d.rho} kg/m³, c ${d.c} J/kg·K ` +
+      `(${d.src}). Best heater periods: ${d.periods}.`;
+  }
   $("rodLen").value = state.rodLen;
   $("gain").value = state.gainPct;
   $("noise").value = state.noise;

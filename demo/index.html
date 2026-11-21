@@ -42,10 +42,12 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spac
 .sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; max-width: 72ch; }
 .console { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 16px; }
 @media (max-width: 900px) { .console { grid-template-columns: 1fr; } }
-@media (min-width: 901px) { .console .viewport { aspect-ratio: auto; height: 100%; } }
+@media (min-width: 901px) { .console .viewport { aspect-ratio: auto; position: sticky; top: 16px; align-self: start; height: min(calc(100vh - 32px), 660px); } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; align-content: start; min-width: 0; }
 .viewport { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 90% at 50% 20%, #20262e 0%, #121519 70%); min-height: 380px; aspect-ratio: 16 / 10; }
-.viewport canvas { display: block; width: 100%; height: 100%; }
+.viewport canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (max-width: 900px) { .viewport { min-height: 0; aspect-ratio: 4 / 3; } }
+@media (max-width: 600px) { .label3d .lx, .hint { display: none; } .legend .bar { width: 110px; } }
 .hud { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
 .chip { font: 500 12px var(--mono); background: rgba(18, 21, 25, 0.82); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--ink); }
 .chip.on { border-color: var(--heat); color: var(--heat); }
@@ -93,6 +95,8 @@ select { background: var(--bg); color: var(--ink); border: 1px solid var(--line)
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 .explain { font-size: 13px; color: var(--muted); margin: 0; }
+.refs { font-size: 13px; color: var(--muted); margin: 12px 0 0; padding-left: 18px; line-height: 1.55; }
+.refs li { margin-bottom: 4px; }
 .row { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
@@ -170,11 +174,12 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
       <div class="controls">
         <div class="ctl"><label for="material">Rod material</label><output id="alphaOut"></output>
           <select id="material">
-            <option value="1.11e-4">Copper C110</option>
-            <option value="6.9e-5" selected>Aluminium 6061</option>
-            <option value="3.4e-5">Brass C360</option>
-            <option value="1.36e-5">Steel 1018</option>
-          </select></div>
+            <option value="1.140e-4" data-k="391" data-rho="8910" data-c="385" data-src="Copper Development Association, C11000" data-periods="20–640 s">Copper C11000</option>
+            <option value="6.903e-5" data-k="167" data-rho="2700" data-c="896" data-src="ASM / MatWeb, 6061-T6" data-periods="30–1080 s" selected>Aluminium 6061-T6</option>
+            <option value="3.565e-5" data-k="115" data-rho="8490" data-c="380" data-src="C36000 data sheet; MakeItFrom" data-periods="65–1200 s">Brass C36000</option>
+            <option value="1.357e-5" data-k="51.9" data-rho="7870" data-c="486" data-src="MatWeb, AISI 1018 cold drawn" data-periods="165–1200 s">Steel AISI 1018</option>
+          </select>
+          <p class="explain" id="matInfo" style="margin-top:6px"></p></div>
         <div class="ctl"><label for="rodLen">Rod length beyond heater</label><output id="rodLenOut"></output>
           <input type="range" id="rodLen" min="90" max="400" step="2" value="238"></div>
         <div class="ctl"><label for="gain">Sensor 2 calibration error</label><output id="gainOut"></output>
@@ -262,10 +267,28 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
       <div class="eq">k = √(m² + iω/α)   ⇒   α = ωL² / (2 · ln(A₁/A₂) · Δφ)</div>
       <p class="explain">Side heat loss cancels out of Ångström's formula because Im(k²) = 2·Re(k)·Im(k). That is why the method works in an ordinary room.</p>
     </div>
+    <div class="panel" id="sources">
+      <h2>Sources</h2>
+      <p class="explain">The demo's “true” values are computed as α = k / (ρ·c) from published room-temperature data, so the rig is checked against numbers a real measurement would be compared with.</p>
+      <div class="tablewrap"><table class="parts">
+        <thead><tr><th>Material</th><th>k (W/m·K)</th><th>ρ (kg/m³)</th><th>c (J/kg·K)</th><th>α (m²/s)</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Copper C11000</td><td>391</td><td>8910</td><td>385</td><td>1.14×10⁻⁴</td><td><a href="https://alloys.copper.org/alloy/C11000">Copper Development Association</a></td></tr>
+          <tr><td>Aluminium 6061-T6</td><td>167</td><td>2700</td><td>896</td><td>6.90×10⁻⁵</td><td><a href="https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=ma6061t6">ASM Material Data Sheet</a></td></tr>
+          <tr><td>Brass C36000</td><td>115</td><td>8490</td><td>380</td><td>3.57×10⁻⁵</td><td><a href="https://www.ezlok.com/brass-properties">C36000 data sheet</a>, <a href="https://www.makeitfrom.com/material-properties/UNS-C36000-CW603N-Free-Cutting-Brass">MakeItFrom</a></td></tr>
+          <tr><td>Steel AISI 1018</td><td>51.9</td><td>7870</td><td>486</td><td>1.36×10⁻⁵</td><td><a href="https://www.matweb.com/search/DataSheet.aspx?MatGUID=3a9cc570fbb24d119f08db22a53e2421">MatWeb</a></td></tr>
+        </tbody>
+      </table></div>
+      <ul class="refs">
+        <li>A. J. Ångström, “Neue Methode, das Wärmeleitungsvermögen der Körper zu bestimmen,” <i>Ann. Phys. Chem.</i> 114 (1861) 513–530; English translation in <i>Phil. Mag.</i> 25 (1863). The original method.</li>
+        <li>P. H. Sidles and G. C. Danielson, “Thermal diffusivity of metals at high temperatures,” <i>J. Appl. Phys.</i> 25 (1954) 58–66, <a href="https://doi.org/10.1063/1.1721521">doi:10.1063/1.1721521</a>. The modified Ångström method.</li>
+        <li><a href="https://laserthermal.com/">Laser Thermal</a>'s FASTR and TOPS instruments apply the same principle at the microscale: periodic heating, lock-in detection, and a model fitted to amplitude and phase.</li>
+      </ul>
+    </div>
   </section>
 
   <footer>
-    <span class="status">Status: analysis software complete and validated on simulated data (39 tests). Rig designed, not yet built.</span>
+    <span class="status">Status: analysis software complete and validated on simulated data (43 tests). Rig designed, not yet built.</span>
     <span>Sandeep Madhavarapu · George Mason University</span>
   </footer>
 </div>

@@ -1,4 +1,4 @@
-"""Command line: angstrom simulate | measure | analyze | validate"""
+"""Command line: angstrom simulate | measure | analyze | validate | plan | materials"""
 
 from __future__ import annotations
 
@@ -7,7 +7,12 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+
 from .instruments.simulated import RodParameters, SimulatedRod
+from .materials import MATERIALS
+from .physics import RodGeometry
+from .planner import forecast, recommend
 from .plots import plot_session
 from .session import analyze_session, run_sweep
 from .validation import DEFAULT_PERIODS, run_scenario, standard_scenarios
@@ -28,7 +33,12 @@ def _print_result(analysis) -> None:
         print(f"  WARNING: {w}")
 
 
+def _alpha(args) -> float:
+    return MATERIALS[args.material].diffusivity if args.material else args.alpha
+
+
 def cmd_simulate(args) -> int:
+    args.alpha = _alpha(args)
     params = RodParameters(alpha=args.alpha, m=args.loss, x1=args.x1, x2=args.x2,
                            rod_length=args.rod_length, noise=args.noise,
                            gain2=args.gain2)
@@ -84,6 +94,29 @@ def cmd_validate(args) -> int:
     return 0
 
 
+def cmd_plan(args) -> int:
+    alpha = args.alpha if args.alpha else MATERIALS[args.material].diffusivity
+    geometry = RodGeometry(args.x1, args.x2, args.rod_length)
+    fs = forecast(alpha, args.loss, geometry, np.geomspace(args.min_period, args.max_period, 40),
+                  noise=args.noise)
+    print(f"alpha = {alpha:.4e} m^2/s, sensors at {1000*args.x1:g} and {1000*args.x2:g} mm\n")
+    print("  period   amp S1   amp S2   sigma_alpha   minutes")
+    for f in fs[::3]:
+        rel = f"{100 * f.rel_sigma:9.3f}%" if np.isfinite(f.rel_sigma) else "   no lag "
+        print(f"  {f.period:6.0f}s  {f.amp1:5.2f} K  {f.amp2:5.2f} K   {rel}   {f.minutes:6.1f}")
+    picks = recommend(fs)
+    print("\nRecommended periods: " + ",".join(f"{p:g}" for p in picks))
+    print("Use them with: angstrom measure --periods " + ",".join(f"{p:g}" for p in picks))
+    return 0
+
+
+def cmd_materials(args) -> int:
+    for m in MATERIALS.values():
+        print(f"{m.key:16s} {m.name:28s} k={m.conductivity:6.1f} W/mK  rho={m.density:6.0f} kg/m3"
+              f"  c={m.specific_heat:5.0f} J/kgK  alpha={m.diffusivity:.3e} m2/s")
+    return 0
+
+
 def _geometry_args(p) -> None:
     p.add_argument("--x1", type=float, default=0.02, help="sensor 1 distance from heater (m)")
     p.add_argument("--x2", type=float, default=0.06, help="sensor 2 distance from heater (m)")
@@ -101,6 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("simulate", help="run a sweep on the simulated rod and analyse it")
     _geometry_args(s)
     s.add_argument("--alpha", type=float, default=6.9e-5, help="true diffusivity (m^2/s)")
+    s.add_argument("--material", choices=sorted(MATERIALS), default=None,
+                   help="take alpha from a sourced material instead")
     s.add_argument("--loss", type=float, default=3.0, help="side-loss coefficient m (1/m)")
     s.add_argument("--noise", type=float, default=0.02, help="sensor noise (K rms)")
     s.add_argument("--gain2", type=float, default=1.0, help="sensor 2 gain error")
@@ -129,6 +164,21 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--trials", type=int, default=100)
     v.add_argument("--out", default=None, help="save the summary as JSON")
     v.set_defaults(func=cmd_validate)
+
+    pl = sub.add_parser("plan", help="choose heater periods before running the rig")
+    pl.add_argument("--x1", type=float, default=0.02)
+    pl.add_argument("--x2", type=float, default=0.06)
+    pl.add_argument("--rod-length", type=float, default=0.238)
+    pl.add_argument("--material", choices=sorted(MATERIALS), default="aluminium-6061")
+    pl.add_argument("--alpha", type=float, default=None)
+    pl.add_argument("--loss", type=float, default=3.0)
+    pl.add_argument("--noise", type=float, default=0.02)
+    pl.add_argument("--min-period", type=float, default=20.0)
+    pl.add_argument("--max-period", type=float, default=1200.0)
+    pl.set_defaults(func=cmd_plan)
+
+    mt = sub.add_parser("materials", help="list the sourced reference materials")
+    mt.set_defaults(func=cmd_materials)
     return parser
 
 
