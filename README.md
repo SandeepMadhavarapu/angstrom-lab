@@ -1,5 +1,24 @@
 # Angstrom Lab
 
+<!-- atlas:overview -->
+[![Angstrom Lab illustrated overview](https://raw.githubusercontent.com/SandeepMadhavarapu/SandeepMadhavarapu/main/reel/heat.webp)](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/#0/4)
+
+[**Watch chapter ↗**](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/#0/4) · [Evidence](README.md#results) · [Other projects](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/)
+
+<details>
+<summary>Measure thermal diffusivity from two signals.</summary>
+
+A digital lock-in extracts amplitude and phase at six frequencies. A model accounts for reflections from a finite rod.
+
+**Evidence** — One simulated aluminium sweep recovered the known value to within 0.02%.
+
+**Limits** — Simulation result. Hardware accuracy requires a physical experiment.
+
+**Try it** — Compare the raw trace with the frequency-response plot in Results.
+
+</details>
+<!-- /atlas:overview -->
+
 Python software that runs a frequency-domain thermal measurement end to end: it drives a heater, records two temperature sensors, extracts their response with a digital lock-in, and fits a heat-conduction model to measure a material's **thermal diffusivity**, with error bars that have been checked to be honest.
 
 It implements Ångström's method, the classic way to measure how fast heat spreads through a rod: heat one end periodically, and compare how much the temperature wave shrinks and lags between two sensors. The same software runs on a physics-based simulated rod today and on an ESP32 rig ([firmware](firmware/esp32_angstrom/esp32_angstrom.ino), [wiring](docs/HARDWARE.md), [parametric CAD](cad/rig.py)).
