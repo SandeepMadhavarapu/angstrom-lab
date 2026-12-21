@@ -1,7 +1,11 @@
 # Angstrom Lab
 
 <!-- atlas:overview -->
-[![Angstrom Lab illustrated overview](https://raw.githubusercontent.com/SandeepMadhavarapu/SandeepMadhavarapu/main/reel/heat.webp)](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/#0/4)
+[![Model the far end of the rod · animated illustration](https://raw.githubusercontent.com/SandeepMadhavarapu/SandeepMadhavarapu/main/covers/5.gif)](engineering/decisions/01.md)
+
+[Rotate the rig](engineering/models/rig.stl) · [Exploded assembly](engineering/models/exploded.stl) · [Parts and dimensions](engineering/models/)
+
+[**Engineering challenge**](engineering/decisions/01.md) · [View data](engineering/results.csv) · [Inspect code](https://github.com/SandeepMadhavarapu/angstrom-lab/blob/0340c42118eadf0e7caebf6f23f6b0fbfc451242/src/angstrom_lab/analysis/angstrom.py#L148-L174) · [Run checks](engineering/decisions/01.md#reproduce)
 
 [**Watch chapter ↗**](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/#0/4) · [Evidence](README.md#results) · [Other projects](https://sandeepmadhavarapu.github.io/SandeepMadhavarapu/atlas/)
 

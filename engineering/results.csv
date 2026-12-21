@@ -1,0 +1,5 @@
+simulation,trials,bias_percent,rmse_percent,coverage_percent,model_check_percent,closed_form_bias_percent
+long_rod,200,0.005,0.018,94,100,0
+short_9cm,200,0.006,0.011,91,100,26.67
+gain_5_percent_high,200,-0.002,0.055,97,99,7.43
+noise_0.1K,200,-0.004,0.087,95,100,-0.01
