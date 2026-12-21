@@ -1,0 +1,48 @@
+name: Inspect thermal rig
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/models.yml','cad/gallery.py','cad/rig.py']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install cadquery==2.6.1
+          python cad/gallery.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: output
+          path: engineering/models/
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: output
+          path: engineering/models
+      - run: |
+          git diff --quiet "${{ github.sha }}" HEAD -- cad/gallery.py cad/rig.py || exit 1
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- engineering/models
+          git diff --cached --quiet || (git commit -m 'Refresh engineering/models from validated source' && git push)
